@@ -1,0 +1,102 @@
+LogicResearch 公開ライセンス 1.0
+
+Copyright (c) 2025-2026 LogicResearch K.K.(Author: MATSUDA Masahiro)
+
+1. 権利の帰属
+   本ソフトウェア（ソースコード、文書、サンプルデータを含む。以下「本ソフトウェア」）の
+   著作権は LogicResearch K.K.（以下「権利者」）が保有し、これを放棄しない。
+
+2. 利用の許諾
+   権利者は、本ソフトウェアを入手したすべての者に対し、無償で、商用・非商用を問わず、
+   本ソフトウェアの使用、複製、改変、結合、配布、再許諾、販売、および
+   ネットワークを通じたサービスとしての提供を許諾する。
+
+3. 条件
+   本ソフトウェアの全部または重要な部分を配布するときは、上記の著作権表示と
+   本ライセンスの全文を添付すること。
+
+4. 公開義務がないこと
+   利用者は、改変したもの、または本ソフトウェアを組み込んだソフトウェアの
+   ソースコードを公開する義務を負わない。
+
+5. 提供の目的
+   本ソフトウェアは、権利者が自社の業務で使うために開発したものである。
+   公開は権利者の便宜のためであり、第三者への提供を目的とするものではない。
+
+6. サポートがないこと
+   権利者は、本ソフトウェアについて、問い合わせへの対応、不具合の修正、
+   更新の提供、互換性の維持を行う義務を負わない。本ソフトウェアは、
+   予告なく変更、または公開を停止することがある。
+
+7. 第三者のソフトウェア
+   本ソフトウェアが依存する第三者のソフトウェア（pyproject.toml の dependencies に
+   挙げたもの）は、それぞれのライセンスに従う。
+
+8. 無保証
+   本ソフトウェアは「現状のまま」提供され、明示・黙示を問わず、商品性、特定目的への
+   適合性、および権利の非侵害を含め、いかなる保証もしない。権利者は、本ソフトウェアの
+   利用または利用できないことによって生じたいかなる損害についても責任を負わない。
+
+9. 準拠法
+   本ライセンスの成立、効力、解釈および履行は、日本法に準拠する。
+   他の国または地域の抵触法の規定は適用しない。
+
+10. 合意管轄
+   本ライセンスまたは本ソフトウェアに関する紛争は、権利者の本店所在地を管轄する
+   地方裁判所を第一審の専属的合意管轄裁判所とする。
+
+11. 正文
+   本ライセンスは日本語を正とし、以下の英語の訳は参考とする。
+
+--------------------------------------------------------------------------------
+
+LogicResearch Public License 1.0
+
+Copyright (c) 2025-2026 LogicResearch K.K.(Author: MATSUDA Masahiro)
+
+1. Ownership
+   The copyright in this software (including source code, documentation and sample data;
+   the "Software") is held by LogicResearch K.K. (the "Rights Holder"), which does not waive it.
+
+2. Grant
+   The Rights Holder grants to anyone who obtains the Software, free of charge and for both
+   commercial and non-commercial purposes, permission to use, copy, modify, merge, distribute,
+   sublicense, sell, and provide the Software as a network service.
+
+3. Condition
+   When distributing all or a substantial portion of the Software, include the above copyright
+   notice and the full text of this license.
+
+4. No obligation to disclose source
+   Users are not obliged to disclose the source code of modified versions of the Software or of
+   software that incorporates it.
+
+5. Purpose
+   The Software was developed by the Rights Holder for its own business use. It is published for
+   the Rights Holder's convenience and is not intended to be provided to third parties.
+
+6. No support
+   The Rights Holder has no obligation to answer inquiries, fix defects, provide updates or
+   maintain compatibility. The Software may be changed, or its publication discontinued,
+   without notice.
+
+7. Third-party software
+   Third-party software on which the Software depends (listed in the dependencies of
+   pyproject.toml) is subject to its own license.
+
+8. No warranty
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
+   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. THE RIGHTS HOLDER SHALL
+   NOT BE LIABLE FOR ANY DAMAGES ARISING FROM THE USE OF OR INABILITY TO USE THE SOFTWARE.
+
+9. Governing law
+   The formation, validity, interpretation and performance of this license are governed by the
+   laws of Japan, without regard to the conflict-of-laws rules of any other country or region.
+
+10. Jurisdiction
+   The district court having jurisdiction over the location of the Rights Holder's head office
+   shall have exclusive jurisdiction in the first instance over any dispute concerning this
+   license or the Software.
+
+11. Authoritative text
+   The Japanese text is authoritative; this English translation is for reference only.
