@@ -1,0 +1,6 @@
+# MODE=local 用：lrPlot はソースを送るので、依存だけを入れる（pyproject.toml の dependencies と同じ）
+pandas
+numpy
+plotly==5.24.1
+seaborn
+kaleido==0.2.1

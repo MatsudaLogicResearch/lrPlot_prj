@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lrPlot"
+dynamic = ["version"]
+description = "pandas の DataFrame からタイル状のグラフを PNG で出す"
+authors = [{ name = "LogicResearch K.K.(MATSUDA Masahiro)" }]
+readme = "README.md"
+requires-python = ">=3.10"
+license-files = ["LICENSE"]
+dependencies = ["pandas", "numpy", "plotly==5.24.1", "seaborn", "kaleido==0.2.1"]
+
+[tool.setuptools.dynamic]
+version = { attr = "lrPlot.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["lrPlot*"]
