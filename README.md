@@ -5,7 +5,7 @@ pandas の DataFrame から、タイル状（facet）に並べたグラフを PN
 ## インストール
 
 ```
-pip install "lrPlot @ git+https://github.com/MatsudaLogicResearch/lrPlot_prj.git@1.4.0.a02"
+pip install "lrPlot @ git+https://github.com/MatsudaLogicResearch/lrPlot_prj.git@1.4.0"
 ```
 
 ## 使い方
@@ -29,7 +29,7 @@ xytile.f_gen_plot_png(df, "load", "delay",
 server 側に入れるパッケージは、呼び出し側の `req_pip.txt` に書く。lrPlot が使わないパッケージ（例：pandarallel）は lrPlot の依存に入っていないので、同じファイルに並べて書く。
 
 ```
-lrPlot @ git+https://github.com/MatsudaLogicResearch/lrPlot_prj.git@1.4.0.a02
+lrPlot @ git+https://github.com/MatsudaLogicResearch/lrPlot_prj.git@1.4.0
 ```
 
 ## 描画
