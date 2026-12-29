@@ -10,7 +10,7 @@ authors = [{ name = "LogicResearch K.K.(MATSUDA Masahiro)" }]
 readme = "README.md"
 requires-python = ">=3.10"
 license-files = ["LICENSE"]
-dependencies = ["pandas", "numpy", "plotly==5.24.1", "seaborn", "kaleido==0.2.1"]
+dependencies = ["pandas", "numpy", "matplotlib", "seaborn"]
 
 [tool.setuptools.dynamic]
 version = { attr = "lrPlot.__version__" }

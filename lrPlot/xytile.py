@@ -2,11 +2,11 @@
 
 import numpy as np
 import pandas as pd
-import plotly
-import plotly.express as px
 
-from plotly.subplots import make_subplots
-import plotly.graph_objects as go
+from matplotlib.figure import Figure
+from matplotlib.lines import Line2D
+from matplotlib.colors import Normalize
+from matplotlib.cm import ScalarMappable
 
 import seaborn as sns
 
@@ -63,11 +63,7 @@ def parse_numpy_doc(doc: str):
 
 # color palet
 def _get_colorpalette(colorpalette, n_colors):
-    palette = sns.color_palette(
-        colorpalette, n_colors)
-    rgb = ['rgb({},{},{})'.format(*[x*256 for x in rgb])
-           for rgb in palette]
-    return rgb
+    return list(sns.color_palette(colorpalette, n_colors))
     
 
 #-- creage plot&png
@@ -168,23 +164,26 @@ def f_gen_plot_png(
 
 
   #-- generate tile
-  y_title       = '<< Y tile:' + str(facet_row_name_list[0]) + '>>' if len(facet_row_name_list)==1 else '<< Y tile >>',
-  x_title       = '[[ X tile:' + str(facet_col_name_list[0]) + ']]' if len(facet_col_name_list)==1 else '[[ X tile ]]',
-  
   row_titles_head    = str(facet_row_name_list[0])+"=" if len(facet_row_name_list)==1 else ''
   column_titles_head = str(facet_col_name_list[0])+"=" if len(facet_col_name_list)==1 else ''
-  
-  #-- generate multi-plot(canvas)
-  fig = make_subplots(rows          = len(facet_row_list),
-                      cols          = len(facet_col_list),
-                      row_titles    = list(map(lambda x: "["+ row_titles_head    + str(x) + "]", facet_row_list)),      #-- < convert to string >
-                      column_titles = list(map(lambda x: "<"+ column_titles_head + str(x) + ">", facet_col_list)),      #-- < convert to string >
-                      row_heights   = [row_unit_size] * len(facet_row_list),
-                     )
-                       
-                       
 
+  row_titles    = list(map(lambda x: "["+ row_titles_head    + str(x) + "]", facet_row_list))      #-- < convert to string >
+  column_titles = list(map(lambda x: "<"+ column_titles_head + str(x) + ">", facet_col_list))      #-- < convert to string >
 
+  #-- generate multi-plot(canvas)。pyplot は使わない（呼び出し側の描画設定を変えないため）
+  n_rows = len(facet_row_list)
+  n_cols = len(facet_col_list)
+
+  fig = Figure(figsize=(png_w_h[0]/100, png_w_h[1]/100), dpi=100, layout='constrained')
+  with sns.axes_style("darkgrid"):
+    axes = fig.subplots(n_rows, n_cols, squeeze=False)
+
+  for c in range(n_cols):
+    axes[0][c].set_title(column_titles[c])
+
+  for r in range(n_rows):
+    axes[r][n_cols-1].text(1.03, 0.5, row_titles[r], transform=axes[r][n_cols-1].transAxes,
+                           rotation=270, ha='left', va='center', fontsize='large')
 
   #------------------------------------------------------------------------------------    
   # add trace(tile)
@@ -208,8 +207,11 @@ def f_gen_plot_png(
 
   #-- 凡例の設定(colorsは、全データでまとめて作成しておく)
   df_plot['_legend'] = df_plot[legend_name].astype(str)  #-- convert to string
-  n_legends=len(sorted(df_plot['_legend'].unique()))
+  legend_values = sorted(df_plot['_legend'].unique())
+  n_legends=len(legend_values)
   colors = _get_colorpalette('hls', n_legends)
+  color_of = dict(zip(legend_values, colors))             #-- 凡例の値ごとに色を固定（タイルによって色がずれない）
+  z_norm = None                                           #-- ヒートマップの色の範囲（全タイル共通）
 
 
   # --- 既に凡例として使った _legend 名を記録
@@ -231,6 +233,8 @@ def f_gen_plot_png(
       col_name_str = col_name if isinstance(col_name, str) else str(col_name)
 
       print("[Info] row=" + row_name_str + ", col=" + col_name_str)
+
+      ax = axes[row-1][col-1]
 
       #-- 各グラフのデータ要素選択
 
@@ -289,45 +293,50 @@ def f_gen_plot_png(
 
       
       # graph (legend:凡例の数だけ重ね書き)
+      if z_name:
+        #-- ヒートマップ：XY をカテゴリ（文字列）の格子にし、並び順とデータを同じ文字列で対応付ける
+        x_index = {v: i for i, v in enumerate(x_order)}
+        y_index = {v: i for i, v in enumerate(y_order)}
+        grid = np.full((len(y_order), len(x_order)), np.nan)
 
-      
-      ii=0
       for ll in sorted(df['_legend'].unique()):
         dff=df[df['_legend'] == ll]
-        legend_label = legend_name + ":" + ll
-        show_legend = ll not in used_legends  # 最初だけ True
+        used_legends.add(ll)
 
         if z_name:
-          fig.add_trace(go.Heatmap(x=dff[x_name], y=dff[y_name], z=dff[z_name], colorscale = 'Jet', zmin=z_min, zmax=z_max), row=row,col=col)
+          xi = dff[x_name].map(str).map(x_index).to_numpy()
+          yi = dff[y_name].map(str).map(y_index).to_numpy()
+          grid[yi, xi] = dff[z_name].to_numpy()
         else:
-          fig.add_trace(go.Scatter(x=dff[x_name], y=dff[y_name], legendgroup=ll, name=legend_label, showlegend=show_legend, mode='markers', marker={'size':4, 'color':colors[ii]}), row=row,col=col)
-
-        used_legends.add(ll)
-        ii=ii+1
-        
+          ax.scatter(dff[x_name], dff[y_name], s=8, color=color_of[ll], linewidths=0)
 
       # aligment X/Y scale, log
       if z_name:
-          fig.update_xaxes(type='category', categoryorder='array', categoryarray=x_order)
-          fig.update_yaxes(type='category', categoryorder='array', categoryarray=y_order)
+        z_norm = Normalize(vmin=z_min, vmax=z_max)
+        ax.pcolormesh(np.arange(len(x_order)+1)-0.5, np.arange(len(y_order)+1)-0.5,
+                      np.ma.masked_invalid(grid), cmap='jet', norm=z_norm)
+        #-- カテゴリが多いときは目盛りを間引く（最大 10 個程度。文字が重ならないように）
+        x_step = max(1, -(-len(x_order) // 10))
+        y_step = max(1, -(-len(y_order) // 10))
+        ax.set_xticks(range(0, len(x_order), x_step), x_order[::x_step])
+        ax.set_yticks(range(0, len(y_order), y_step), y_order[::y_step])
+        ax.set_xlim(-0.5, len(x_order)-0.5)
+        ax.set_ylim(-0.5, len(y_order)-0.5)
+        ax.grid(False)
       else:
         if (x_is_log):
-          fig.update_xaxes(type='log', row=row, col=col)
+          ax.set_xscale('log')
         elif ( (x_min is not None) &  (x_max is not None)):
-          fig.update_xaxes(range=[x_min, x_max], row=row ,col=col)
-        
-        if (y_is_log):        
-          fig.update_yaxes(type='log', row=row, col=col)
+          ax.set_xlim(x_min, x_max)
+
+        if (y_is_log):
+          ax.set_yscale('log')
         elif ( (y_min is not None) &  (y_max is not None)):
-          fig.update_yaxes(range=[y_min, y_max], row=row ,col=col)
-
-
-
-      
+          ax.set_ylim(y_min, y_max)
 
       # title
-      fig.update_xaxes(title_text=x_name, row=row, col=col)
-      fig.update_yaxes(title_text=y_name, row=row, col=col)
+      ax.set_xlabel(str(x_name))
+      ax.set_ylabel(str(y_name))
 
       
 
@@ -336,16 +345,18 @@ def f_gen_plot_png(
   #------------------------------------------------------------------------------------    
   # タイトル(全体)
  
-  fig.update_layout(
-      title=dict(text =''.join(title), xref='paper', yref='paper'),
-  )
-              
-    
-  
-  
-  # PNG出力
+  fig.suptitle(''.join(title), x=0.02, ha='left', fontsize='x-large')
 
-  fig.write_image(png_path, width=png_w_h[0], height=png_w_h[1])
+  # 凡例（散布図）とカラーバー（ヒートマップ）は右側に 1 つだけ
+  if z_norm is not None:
+    fig.colorbar(ScalarMappable(norm=z_norm, cmap='jet'), ax=axes, location='right', pad=0.06, fraction=0.03, aspect=40)
+  else:
+    handles = [Line2D([], [], linestyle='', marker='o', markersize=4, color=color_of[ll]) for ll in legend_values if ll in used_legends]
+    labels  = [legend_name + ":" + ll for ll in legend_values if ll in used_legends]
+    fig.legend(handles, labels, loc='outside right upper', frameon=False)
+
+  # PNG出力
+  fig.savefig(png_path)
     
 
 def main():

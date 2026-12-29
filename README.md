@@ -5,7 +5,7 @@ pandas の DataFrame から、タイル状（facet）に並べたグラフを PN
 ## インストール
 
 ```
-pip install "lrPlot @ git+https://github.com/MatsudaLogicResearch/lrPlot_prj.git@1.4.0.a01"
+pip install "lrPlot @ git+https://github.com/MatsudaLogicResearch/lrPlot_prj.git@1.4.0.a02"
 ```
 
 ## 使い方
@@ -22,18 +22,19 @@ xytile.f_gen_plot_png(df, "load", "delay",
 - `z_axis_name` を指定するとヒートマップになる
 - 引数の一覧は `python -m lrPlot` で表示できる
 - 動く例：`examples/xytile_demo.py`（`python3 -m examples.xytile_demo` で `examples/out/` に PNG を 2 枚出す）
+- 時間を測る例：`python3 -m examples.xytile_bench [出力先] [行数]`（既定は 10 万行）
 
 ## lrPymRPC 経由で使う
 
 server 側に入れるパッケージは、呼び出し側の `req_pip.txt` に書く。lrPlot が使わないパッケージ（例：pandarallel）は lrPlot の依存に入っていないので、同じファイルに並べて書く。
 
 ```
-lrPlot @ git+https://github.com/MatsudaLogicResearch/lrPlot_prj.git@1.4.0.a01
+lrPlot @ git+https://github.com/MatsudaLogicResearch/lrPlot_prj.git@1.4.0.a02
 ```
 
-## 依存の版を固定している理由
+## 描画
 
-PNG の書き出しに plotly と kaleido を使っている。kaleido 1.x は実行時に Chrome を必要とし、ネットワークの無い環境ではダウンロードもできない。kaleido 0.2.1 は描画用の chromium を同梱しているので、Chrome を入れなくても動く。新しい plotly は kaleido 0.2.1 を受け付けないため、plotly も 5.24.1 に固定している。
+PNG は matplotlib で描く（ブラウザは使わない）。ネットワークの無い環境でも動く。10 万行の表でも、散布図・ヒートマップそれぞれ 1 秒以内に出せた（`examples/xytile_bench.py`）。
 
 ## 旧名 plot_xytile からの移行
 

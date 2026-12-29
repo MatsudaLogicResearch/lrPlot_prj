@@ -48,7 +48,7 @@ def main():
 
   log(f"[INF] python  : {platform.python_version()}")
   log(f"[INF] lrPlot  : {lrPlot.__version__} ({os.path.dirname(lrPlot.__file__)})")
-  for name in ["pandas", "numpy", "plotly", "seaborn", "kaleido"]:
+  for name in ["pandas", "numpy", "matplotlib", "seaborn"]:
     log(f"[INF] {name:8s}: {_dist_version(name)}")
 
   df = _make_table()
