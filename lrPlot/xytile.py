@@ -83,6 +83,7 @@ def f_gen_plot_png(
   png_w_h              :list[int]=[400,600],
   z_min_val            =None,
   z_max_val            =None,
+  marker_size          :float=8,
   ):
 
   """
@@ -134,6 +135,9 @@ def f_gen_plot_png(
 
   z_max_val:None
     set max value of Z if you set.
+
+  marker_size:float
+    marker size of scatter plot (area in pt^2, same as matplotlib scatter 's'). not used for heatmap.
 
   Reterns
   ----------
@@ -308,7 +312,7 @@ def f_gen_plot_png(
           yi = dff[y_name].map(str).map(y_index).to_numpy()
           grid[yi, xi] = dff[z_name].to_numpy()
         else:
-          ax.scatter(dff[x_name], dff[y_name], s=8, color=color_of[ll], linewidths=0)
+          ax.scatter(dff[x_name], dff[y_name], s=marker_size, color=color_of[ll], linewidths=0)
 
       # aligment X/Y scale, log
       if z_name:

@@ -68,7 +68,15 @@ def main():
                         legend_name="corner",
                         title="heatmap", png_path=png_heatmap, png_w_h=[1200, 1500])
 
-  for p in [png_scatter, png_heatmap]:
+  #-- 3. 散布図（点を大きく）：1 と同じ指定に marker_size を足す（面積 [pt^2]、既定 8）
+  png_scatter_marker = os.path.join(out_dir, "scatter_marker.png")
+  xytile.f_gen_plot_png(df, "load", "delay",
+                        facet_col_name_list=["corner"], facet_row_name_list=["temp"],
+                        legend_name="vdd", x_is_log=True,
+                        title="scatter (marker_size=40)", png_path=png_scatter_marker, png_w_h=[1200, 1000],
+                        marker_size=40)
+
+  for p in [png_scatter, png_heatmap, png_scatter_marker]:
     log(f"[INF] wrote {p} ({os.path.getsize(p)} bytes)")
 
   with open(os.path.join(out_dir, "xytile_demo.txt"), "w", encoding="utf-8") as f:
