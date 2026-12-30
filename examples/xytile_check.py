@@ -1,4 +1,4 @@
-"""lrPlot.xytile の入口の検査・引数を書き換えないこと・axis_margin=0 の PNG を確かめる。
+"""lrPlot.xytile の入口の検査・引数を書き換えないこと・axis_margin=0 の PNG・文字列の軸を確かめる。
 
 使い方：python3 -m examples.xytile_check [出力先ディレクトリ]（既定は examples/out）
 すべて通れば最後に [INF] all checks passed を出し、終了コード 0 で終わる。
@@ -74,6 +74,14 @@ def main():
                         title="scatter", png_path=png_margin0, png_w_h=[1200, 1000],
                         axis_margin=0)
   print(f"[INF] wrote {png_margin0} ({os.path.getsize(png_margin0)} bytes) : compare with scatter.png of 1.4.1", flush=True)
+
+  #-- 5. X が文字列の列（カテゴリ）でも止まらない（1.4.2 では TypeError になっていた）
+  png_str_x = os.path.join(out_dir, "str_x.png")
+  xytile.f_gen_plot_png(df, "corner", "delay",
+                        facet_col_name_list=["temp"], facet_row_name_list=["vdd"],
+                        legend_name="load", title="str x",
+                        png_path=png_str_x, png_w_h=[600, 400])
+  print(f"[INF] OK str x: wrote {png_str_x} ({os.path.getsize(png_str_x)} bytes)", flush=True)
 
   print("[INF] all checks passed", flush=True)
 

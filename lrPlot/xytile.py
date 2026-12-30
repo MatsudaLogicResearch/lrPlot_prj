@@ -11,6 +11,7 @@ from matplotlib.cm import ScalarMappable
 import seaborn as sns
 
 import sys
+import numbers
 import inspect
 import argparse
 from typing import get_type_hints
@@ -67,11 +68,40 @@ def _get_colorpalette(colorpalette, n_colors):
 
 
 # 線形軸の範囲（両端にデータの幅 × margin の余白を足す）。幅が 0・NaN のときは None（matplotlib に任せる）
+# 数値でない軸（日時など。文字列のカテゴリは _category_order で別に扱う）は余白を付けず、最小値・最大値をそのまま返す（1.4.1 と同じ）
+def _is_real(v):
+    return isinstance(v, numbers.Real) and not isinstance(v, bool)
+
 def _lim_with_margin(v_min, v_max, margin):
+    if not (_is_real(v_min) and _is_real(v_max)):
+      return (v_min, v_max)
     width = v_max - v_min
     if not width > 0:
       return None
     return (v_min - width * margin, v_max + width * margin)
+
+
+# 文字列の列（カテゴリ）なら、df_plot 全体のカテゴリを並べ替えた list を返す（全タイル共通の並び順）。それ以外は None
+def _category_order(ser):
+    if not isinstance(ser, pd.Series) or not pd.api.types.is_string_dtype(ser):
+      return None
+    return list(map(str, pd.Series(ser.dropna().unique()).sort_values()))
+
+
+# カテゴリの軸の範囲。margin > 0 なら両端に 0.5 カテゴリ分の余白、0 なら余白なし（カテゴリが 1 つなら None）
+def _category_lim(n, margin):
+    if margin > 0:
+      return (-0.5, n - 0.5)
+    return (0, n - 1) if n > 1 else None
+
+
+# カテゴリの軸の目盛りと範囲を決める（カテゴリが多いときは最大 10 個程度に間引く）
+def _set_category_axis(set_ticks, set_lim, order, margin):
+    step = max(1, -(-len(order) // 10))
+    set_ticks(range(0, len(order), step), order[::step])
+    lim = _category_lim(len(order), margin)
+    if lim is not None:
+      set_lim(*lim)
     
 
 #-- creage plot&png
@@ -322,6 +352,12 @@ def f_gen_plot_png(
         y_order = list(map(str, pd.Series(df_plot[y_name].unique()).sort_values()))
 
       
+      #-- 散布図で文字列の軸（カテゴリ）は、全タイル共通の並び順の位置（0, 1, 2, ...）に置いて描く
+      x_cat = None if z_name else _category_order(df_plot[x_name])
+      y_cat = None if z_name else _category_order(df_plot[y_name])
+      x_cat_index = {v: i for i, v in enumerate(x_cat)} if x_cat is not None else None
+      y_cat_index = {v: i for i, v in enumerate(y_cat)} if y_cat is not None else None
+
       # graph (legend:凡例の数だけ重ね書き)
       if z_name:
         #-- ヒートマップ：XY をカテゴリ（文字列）の格子にし、並び順とデータを同じ文字列で対応付ける
@@ -338,7 +374,9 @@ def f_gen_plot_png(
           yi = dff[y_name].map(str).map(y_index).to_numpy()
           grid[yi, xi] = dff[z_name].to_numpy()
         else:
-          ax.scatter(dff[x_name], dff[y_name], s=marker_size, color=color_of[ll], linewidths=0)
+          xs = dff[x_name] if x_cat_index is None else dff[x_name].map(x_cat_index)
+          ys = dff[y_name] if y_cat_index is None else dff[y_name].map(y_cat_index)
+          ax.scatter(xs, ys, s=marker_size, color=color_of[ll], linewidths=0)
 
       # aligment X/Y scale, log
       if z_name:
@@ -354,14 +392,18 @@ def f_gen_plot_png(
         ax.set_ylim(-0.5, len(y_order)-0.5)
         ax.grid(False)
       else:
-        if (x_is_log):
+        if x_cat is not None:
+          _set_category_axis(ax.set_xticks, ax.set_xlim, x_cat, axis_margin)
+        elif (x_is_log):
           ax.set_xscale('log')
         else:
           x_lim = _lim_with_margin(x_min, x_max, axis_margin)
           if x_lim is not None:
             ax.set_xlim(*x_lim)
 
-        if (y_is_log):
+        if y_cat is not None:
+          _set_category_axis(ax.set_yticks, ax.set_ylim, y_cat, axis_margin)
+        elif (y_is_log):
           ax.set_yscale('log')
         else:
           y_lim = _lim_with_margin(y_min, y_max, axis_margin)
