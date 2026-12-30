@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## [1.4.1.a02] 2026-12-30
+
+- 修正：f_gen_plot_png が呼び出し元の df_plot に _legend 列を書き込んでいた
+- 修正：既定引数に list を使っていた（facet_col_name_list・facet_row_name_list・png_w_h の既定値を None にした。省略したときの動きは同じ）
+- 変更：df_plot が 0 行のとき、facet の指定が空のときは、入口で ValueError を出して止める（matplotlib の分かりにくいエラーで止まっていた）
+- 追加：examples/xytile_check.py（上の 3 点を確かめる）
+
 ## [1.4.1.a01] 2026-12-30
 
 - 追加：f_gen_plot_png に marker_size（散布図の点の大きさ、面積 [pt²]、既定 8）を加えた。指定しなければ 1.4.0 と同じ

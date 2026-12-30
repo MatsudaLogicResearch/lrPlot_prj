@@ -72,15 +72,15 @@ def f_gen_plot_png(
   x_axis_name          :str, 
   y_axis_name          :str, 
   z_axis_name          :str ='', 
-  facet_col_name_list  :list[str]=[], 
-  facet_row_name_list  :list[str]=[],
+  facet_col_name_list  :list[str] | None=None,
+  facet_row_name_list  :list[str] | None=None,
   legend_name          :str='', 
   x_is_log             :bool=False , 
   y_is_log             :bool=False, 
   row_unit_size        :int =400, 
   title                :str='Title',
   png_path             :str='graph.png', 
-  png_w_h              :list[int]=[400,600],
+  png_w_h              :list[int] | None=None,
   z_min_val            =None,
   z_max_val            =None,
   marker_size          :float=8,
@@ -142,10 +142,22 @@ def f_gen_plot_png(
   Reterns
   ----------
   None
-  
+
   """
-  
-  #------------------------------------------------------------------------------------    
+
+  #-- 既定値（list を既定引数にすると呼び出しの間で共有されるため、ここで作る）
+  if facet_col_name_list is None:
+    facet_col_name_list = []
+  if facet_row_name_list is None:
+    facet_row_name_list = []
+  if png_w_h is None:
+    png_w_h = [400, 600]
+
+  #-- 入口の検査
+  if len(df_plot) == 0:
+    raise ValueError("df_plot is empty")
+
+  #------------------------------------------------------------------------------------
   # make subplots
   #------------------------------------------------------------------------------------    
 
@@ -177,6 +189,8 @@ def f_gen_plot_png(
   #-- generate multi-plot(canvas)。pyplot は使わない（呼び出し側の描画設定を変えないため）
   n_rows = len(facet_row_list)
   n_cols = len(facet_col_list)
+  if n_rows == 0 or n_cols == 0:
+    raise ValueError("facet_row_name_list / facet_col_name_list must not be empty")
 
   fig = Figure(figsize=(png_w_h[0]/100, png_w_h[1]/100), dpi=100, layout='constrained')
   with sns.axes_style("darkgrid"):
@@ -210,7 +224,7 @@ def f_gen_plot_png(
     facet_col_list   =facet_col_value_list
 
   #-- 凡例の設定(colorsは、全データでまとめて作成しておく)
-  df_plot['_legend'] = df_plot[legend_name].astype(str)  #-- convert to string
+  df_plot = df_plot.assign(_legend=df_plot[legend_name].astype(str))  #-- convert to string（呼び出し元の df_plot は書き換えない）
   legend_values = sorted(df_plot['_legend'].unique())
   n_legends=len(legend_values)
   colors = _get_colorpalette('hls', n_legends)
