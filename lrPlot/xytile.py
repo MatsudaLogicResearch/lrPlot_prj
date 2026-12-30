@@ -64,6 +64,14 @@ def parse_numpy_doc(doc: str):
 # color palet
 def _get_colorpalette(colorpalette, n_colors):
     return list(sns.color_palette(colorpalette, n_colors))
+
+
+# 線形軸の範囲（両端にデータの幅 × margin の余白を足す）。幅が 0・NaN のときは None（matplotlib に任せる）
+def _lim_with_margin(v_min, v_max, margin):
+    width = v_max - v_min
+    if not width > 0:
+      return None
+    return (v_min - width * margin, v_max + width * margin)
     
 
 #-- creage plot&png
@@ -84,6 +92,7 @@ def f_gen_plot_png(
   z_min_val            =None,
   z_max_val            =None,
   marker_size          :float=8,
+  axis_margin          :float=0.05,
   ):
 
   """
@@ -138,6 +147,9 @@ def f_gen_plot_png(
 
   marker_size:float
     marker size of scatter plot (area in pt^2, same as matplotlib scatter 's'). not used for heatmap.
+
+  axis_margin:float
+    margin of linear X/Y axis as a ratio of data range (both ends). 0 = no margin. not used for log axis and heatmap.
 
   Reterns
   ----------
@@ -344,13 +356,17 @@ def f_gen_plot_png(
       else:
         if (x_is_log):
           ax.set_xscale('log')
-        elif ( (x_min is not None) &  (x_max is not None)):
-          ax.set_xlim(x_min, x_max)
+        else:
+          x_lim = _lim_with_margin(x_min, x_max, axis_margin)
+          if x_lim is not None:
+            ax.set_xlim(*x_lim)
 
         if (y_is_log):
           ax.set_yscale('log')
-        elif ( (y_min is not None) &  (y_max is not None)):
-          ax.set_ylim(y_min, y_max)
+        else:
+          y_lim = _lim_with_margin(y_min, y_max, axis_margin)
+          if y_lim is not None:
+            ax.set_ylim(*y_lim)
 
       # title
       ax.set_xlabel(str(x_name))

@@ -1,4 +1,4 @@
-"""lrPlot.xytile の入口の検査と、引数を書き換えないことを確かめる。
+"""lrPlot.xytile の入口の検査・引数を書き換えないこと・axis_margin=0 の PNG を確かめる。
 
 使い方：python3 -m examples.xytile_check [出力先ディレクトリ]（既定は examples/out）
 すべて通れば最後に [INF] all checks passed を出し、終了コード 0 で終わる。
@@ -10,6 +10,7 @@ import pandas as pd
 
 import lrPlot
 import lrPlot.xytile as xytile
+from examples.xytile_demo import _make_table as _make_demo_table
 
 
 def _make_table():
@@ -63,6 +64,16 @@ def main():
 
   if os.path.exists(os.path.join(out_dir, "never.png")):
     raise AssertionError("never.png was written")
+
+  #-- 4. axis_margin=0 は 1.4.1 と同じ PNG になる（xytile_demo の 1 枚目と同じ指定。比べるのは呼び出し側で cmp する）
+  df_demo = _make_demo_table()
+  png_margin0 = os.path.join(out_dir, "margin0_scatter.png")
+  xytile.f_gen_plot_png(df_demo, "load", "delay",
+                        facet_col_name_list=["corner"], facet_row_name_list=["temp"],
+                        legend_name="vdd", x_is_log=True,
+                        title="scatter", png_path=png_margin0, png_w_h=[1200, 1000],
+                        axis_margin=0)
+  print(f"[INF] wrote {png_margin0} ({os.path.getsize(png_margin0)} bytes) : compare with scatter.png of 1.4.1", flush=True)
 
   print("[INF] all checks passed", flush=True)
 
