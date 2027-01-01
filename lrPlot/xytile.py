@@ -141,24 +141,33 @@ def _axis_name(ref, keys_of):
     return ref
 
 
+# 段の組み合わせ 1 つに当たる行（値の段の条件をすべて満たす行）。列名の段は行を絞らない
+def _combo_mask(df_plot, levels, combo):
+    mask = np.ones(len(df_plot), dtype=bool)
+    for level, i in zip(levels, combo):
+      if level['is_value']:
+        mask &= (df_plot[level['names'][0]] == level['keys'][i]).to_numpy()
+    return mask
+
+
 _HEAD_RATIO = 0.08      #-- 外側の段の見出しの幅（タイル 1 枚に対する割合）
 
-# 外側の段の見出し。同じ値のタイルにまたがる軸を置き、文字だけ描く
+# 外側の段の見出し。同じ値が続くタイルにまたがる軸を置き、文字だけ描く
 #   col：上から list[0], list[1], ...（最後の段はタイルの set_title）
 #   row：右から list[0], list[1], ...（最後の段はタイルの右の text）
-def _draw_outer_heads(fig, gs, levels, side, n_col_head, n_cols):
-    sizes = [len(l['keys']) for l in levels]
+#   combos は残したタイルの組み合わせ（データの無い列・行を外した後）
+def _draw_outer_heads(fig, gs, levels, combos, side, n_col_head, n_cols):
     n_head = len(levels) - 1
     for k in range(n_head):
-      span    = int(np.prod(sizes[k+1:]))
-      n_cells = int(np.prod(sizes[:k+1]))
-      for i in range(n_cells):
-        label = levels[k]['labels'][i % sizes[k]]
+      for _, run in itertools.groupby(enumerate(combos), key=lambda t: t[1][:k+1]):
+        run = list(run)
+        i0, i1 = run[0][0], run[-1][0] + 1
+        label = levels[k]['labels'][run[0][1][k]]
         if side == 'col':
-          ax = fig.add_subplot(gs[k, i*span:(i+1)*span])
+          ax = fig.add_subplot(gs[k, i0:i1])
           ax.text(0.5, 0.5, "<" + label + ">", transform=ax.transAxes, ha='center', va='center', fontsize='large')
         else:
-          ax = fig.add_subplot(gs[n_col_head + i*span:n_col_head + (i+1)*span, n_cols + (n_head-1-k)])
+          ax = fig.add_subplot(gs[n_col_head + i0:n_col_head + i1, n_cols + (n_head-1-k)])
           ax.text(0.5, 0.5, "[" + label + "]", transform=ax.transAxes, rotation=270, ha='center', va='center', fontsize='large')
         ax.set_facecolor('#DDDDE6')
         ax.set_xticks([])
@@ -215,7 +224,7 @@ def f_gen_plot_png(
     z-axis column-name in df_plot for heatmap, or 'by_colN' / 'by_rowN' (same as x_axis_name). '' = scatter plot.
 
   facet_col_name_list: list[list[str]]
-    x-tile(facet) levels. [0] = outer, last = next to graph. each level: 1 column-name = tile per value of the column, 2 or more column-names = tile per column-name (use by_colN). list[str] = 1 level.
+    x-tile(facet) levels. [0] = outer, last = next to graph. each level: 1 column-name = tile per value of the column, 2 or more column-names = tile per column-name (use by_colN). list[str] = 1 level. tile-columns / tile-rows with no data in any tile are removed.
 
   facet_row_name_list: list[list[str]]
     y-tile(facet) levels (same as facet_col_name_list). [0] = outer (rightmost).
@@ -299,6 +308,13 @@ def f_gen_plot_png(
   #-- タイルは全段の組み合わせ（外側の段から順に並べる）
   col_combos = list(itertools.product(*[range(len(l['keys'])) for l in col_levels]))
   row_combos = list(itertools.product(*[range(len(l['keys'])) for l in row_levels]))
+
+  #-- データの無いタイルの列・行を外す（列・行ごとに判断。一部だけ空のタイルは空のまま残す）
+  row_masks = [_combo_mask(df_plot, row_levels, c) for c in row_combos]
+  col_masks = [_combo_mask(df_plot, col_levels, c) for c in col_combos]
+  has_data  = np.array([[(rm & cm).any() for cm in col_masks] for rm in row_masks])
+  row_combos = [c for c, h in zip(row_combos, has_data.any(axis=1)) if h]
+  col_combos = [c for c, h in zip(col_combos, has_data.any(axis=0)) if h]
   n_rows = len(row_combos)
   n_cols = len(col_combos)
 
@@ -324,8 +340,8 @@ def f_gen_plot_png(
                         width_ratios =[1] * n_cols + [_HEAD_RATIO] * n_row_head)
   with sns.axes_style("darkgrid"):
     axes = np.array([[fig.add_subplot(gs[n_col_head + r, c]) for c in range(n_cols)] for r in range(n_rows)])
-  _draw_outer_heads(fig, gs, col_levels, 'col', n_col_head, n_cols)
-  _draw_outer_heads(fig, gs, row_levels, 'row', n_col_head, n_cols)
+  _draw_outer_heads(fig, gs, col_levels, col_combos, 'col', n_col_head, n_cols)
+  _draw_outer_heads(fig, gs, row_levels, row_combos, 'row', n_col_head, n_cols)
 
   #-- いちばん内側の段の見出し（タイルごと）
   col_inner = col_levels[-1]

@@ -1,4 +1,4 @@
-"""lrPlot.xytile の入口の検査・引数を書き換えないこと・axis_margin=0 の PNG・文字列の軸・タイルの多段化・PNG の大きさを確かめる。
+"""lrPlot.xytile の入口の検査・引数を書き換えないこと・axis_margin=0 の PNG・文字列の軸・タイルの多段化・PNG の大きさ・データの無いタイルの列と行を消すことを確かめる。
 
 使い方：python3 -m examples.xytile_check [出力先ディレクトリ]（既定は examples/out）
 すべて通れば最後に [INF] all checks passed を出し、終了コード 0 で終わる。
@@ -86,6 +86,17 @@ def main():
 
   #-- 6〜11. タイルの多段化（1.5.0）。見出しのまたがり方は PNG を目で見て確かめる
   df_m = df_demo.assign(delay_x2=df_demo["delay"] * 2)
+
+  #-- PNG を出し、幅・高さ [px] を確かめる（11・13〜15・17 で使う）
+  def _size(name, col, row, expect, df_in=df_m, y="delay", **kw):
+    png = os.path.join(out_dir, name + ".png")
+    xytile.f_gen_plot_png(df_in, "load", y, facet_col_name_list=col, facet_row_name_list=row,
+                          legend_name="vdd", title=name, png_path=png, **kw)
+    w_h = _png_size(png)
+    if w_h != expect:
+      raise AssertionError(f"{name}: PNG size {w_h} != expected {expect}")
+    print(f"[INF] OK {name}: PNG size {w_h[0]} x {w_h[1]} px ({kw})", flush=True)
+
   df_s = df_m[df_m["corner"].isin(["ss", "ff"]) & df_m["temp"].isin([-40, 125]) & df_m["vdd"].isin([1.6, 2.0])]
 
   def _multi(name, df_in, x, y, col, row, w_h, **kw):
@@ -104,11 +115,12 @@ def main():
   _multi("multi_col3", df_s, "load", "by_row", [["corner"], ["temp"], ["vdd"]], [["delay", "delay_x2"]], [2400, 800])
   #-- 10. 横の内側が列名の段（by_col1 で Y を選ぶ）：corner 3 × 列名 2 = 横 6 枚
   _multi("multi_by_col1", df_m, "load", "by_col1", [["corner"], ["delay", "delay_x2"]], ["temp"], [1800, 1000])
-  #-- 11. データの無い組み合わせ（corner=ff かつ temp=125）は空のタイル。散布図とヒートマップ
+  #-- 11. データの無い組み合わせ（corner=ff かつ temp=125）はどの行にも無いので、その列を消す（1.5.1）。散布図とヒートマップ
+  #--     大きさで列数を確かめる：横 8 枚 → 幅 300 x 8 = 2400
   df_e = df_m[~((df_m["corner"] == "ff") & (df_m["temp"] == 125))]
-  _multi("multi_empty", df_e, "load", "delay", [["corner"], ["temp"]], [["vdd"]], [2400, 900])
-  _multi("multi_empty_heatmap", df_e, "load", "vdd", [["corner"], ["temp"]], [["delay", "delay_x2"]], [2400, 700],
-         z_axis_name="by_row0")
+  _size("multi_empty", [["corner"], ["temp"]], [["vdd"]], (2400, 924), df_in=df_e, row_unit_size=300)
+  _size("multi_empty_heatmap", [["corner"], ["temp"]], [["delay", "delay_x2"]], (2400, 624), df_in=df_e,
+        y="vdd", z_axis_name="by_row0", row_unit_size=300)
 
   #-- 12. 多段の指定の誤りは入口で止まる
   def _err(name, col, y, message):
@@ -132,15 +144,6 @@ def main():
     raise AssertionError("never.png was written")
 
   #-- 13〜16. PNG の大きさ（1.5.0.a02）：png_w_h があればそのとおり、無ければ row_unit_size から、どちらも無ければ 400 x 600
-  def _size(name, col, row, expect, **kw):
-    png = os.path.join(out_dir, name + ".png")
-    xytile.f_gen_plot_png(df_m, "load", "delay", facet_col_name_list=col, facet_row_name_list=row,
-                          legend_name="vdd", title=name, png_path=png, **kw)
-    w_h = _png_size(png)
-    if w_h != expect:
-      raise AssertionError(f"{name}: PNG size {w_h} != expected {expect}")
-    print(f"[INF] OK {name}: PNG size {w_h[0]} x {w_h[1]} px ({kw})", flush=True)
-
   #-- 13. row_unit_size だけ：幅 = 300 x (横のタイル数 + 外側の見出しの列数 x 0.08)、高さも同様
   _size("size_unit_1level", ["corner"], ["temp"], (900, 900), row_unit_size=300)
   _size("size_unit_col2", [["corner"], ["temp"]], [["vdd"]], (2700, 924), row_unit_size=300)
@@ -157,6 +160,17 @@ def main():
 
   if os.path.exists(os.path.join(out_dir, "never.png")):
     raise AssertionError("never.png was written")
+
+  #-- 17. データの無いタイルの列・行（1.5.1）
+  #--     一部の行だけ空（corner=ff, temp=125 は vdd=1.6 だけ無い）なら列は消さず、空のタイルを残す：横 9 枚
+  df_p = df_m[~((df_m["corner"] == "ff") & (df_m["temp"] == 125) & (df_m["vdd"] == 1.6))]
+  _size("drop_partial", [["corner"], ["temp"]], [["vdd"]], (2700, 924), df_in=df_p, row_unit_size=300)
+  #--     縦の組み合わせ（temp=125, vdd=2.0）がどの列にも無ければその行を消す：縦 8 枚 → 高さ 300 x 8 = 2400
+  df_r = df_m[~((df_m["temp"] == 125) & (df_m["vdd"] == 2.0))]
+  _size("drop_row", [["corner"]], [["temp"], ["vdd"]], (924, 2400), df_in=df_r, row_unit_size=300)
+  #--     縦横とも：横は（ff, 125）の列、縦は（125, 2.0）の行を消す → 横 8 枚・縦 8 枚、外側の見出しは 1 段ずつ
+  df_b = df_r[~((df_r["corner"] == "ff") & (df_r["temp"] == 125))]
+  _size("drop_both", [["corner"], ["temp"]], [["temp"], ["vdd"]], (2424, 2424), df_in=df_b, row_unit_size=300)
 
   print("[INF] all checks passed", flush=True)
 
