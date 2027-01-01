@@ -43,6 +43,22 @@ xytile.f_gen_plot_png(df, "load", "by_col1",
 ```
 
 - 1 段だけなら、今までの `["corner"]` の書き方のままでよい
+
+### PNG の大きさ（1.5.0 から）
+
+| 渡したもの | PNG の大きさ |
+|---|---|
+| `png_w_h` | そのとおり（`row_unit_size` も渡していても `png_w_h` が優先） |
+| `row_unit_size` だけ | タイル数から自動：幅 ＝ `row_unit_size` ×（横のタイル数 ＋ 外側の見出しの列数 × 0.08）、高さも同様 |
+| どちらも無し | 400 × 600 |
+
+`row_unit_size` はタイル 1 枚の一辺 [px]。タイルの数や段の数が変わっても、タイル 1 枚の大きさがほぼ同じになる。全体の題名・凡例・軸のラベルの分は足さない。
+
+```python
+xytile.f_gen_plot_png(df, "load", "delay",
+                      facet_col_name_list=[["corner"], ["temp"]], facet_row_name_list=[["vdd"]],
+                      legend_name="vdd", png_path="multi.png", row_unit_size=400)
+```
 - 列名を 2 つ以上書いた段を X・Y・Z のどれも使わないときは、`ValueError` で止まる（同じグラフが並ぶだけになるため）
 - 引数の一覧は `python -m lrPlot` で表示できる
 - 動く例：`examples/xytile_demo.py`（`python3 -m examples.xytile_demo` で `examples/out/` に PNG を 2 枚出す）

@@ -187,7 +187,7 @@ def f_gen_plot_png(
   legend_name          :str='', 
   x_is_log             :bool=False , 
   y_is_log             :bool=False, 
-  row_unit_size        :int =400, 
+  row_unit_size        :int | None=None,
   title                :str='Title',
   png_path             :str='graph.png', 
   png_w_h              :list[int] | None=None,
@@ -230,7 +230,7 @@ def f_gen_plot_png(
     True=Log plot / False=Linear plot.
 
   row_unit_size:int
-    row size for 1-graph.
+    size of 1 tile [px]. used only when png_w_h is not given: PNG size = row_unit_size x (number of tiles + outer header levels x 0.08).
 
   title:str
     title name
@@ -239,7 +239,7 @@ def f_gen_plot_png(
     output PNG file path & name.
     
   png_w_h:list[int,int]
-    output PNG size[width, length]
+    output PNG size [width, height] in px. has priority over row_unit_size. if neither is given, [400, 600].
 
   z_min_val:None
     set min value of Z if you set.
@@ -264,12 +264,12 @@ def f_gen_plot_png(
     facet_col_name_list = []
   if facet_row_name_list is None:
     facet_row_name_list = []
-  if png_w_h is None:
-    png_w_h = [400, 600]
 
   #-- 入口の検査
   if len(df_plot) == 0:
     raise ValueError("df_plot is empty")
+  if row_unit_size is not None and not row_unit_size > 0:
+    raise ValueError("row_unit_size must be positive")
 
   #------------------------------------------------------------------------------------
   # タイルの段（facet）
@@ -306,12 +306,20 @@ def f_gen_plot_png(
   # make subplots
   #------------------------------------------------------------------------------------
 
+  n_col_head = len(col_levels) - 1      #-- 外側の段の見出し（上に足す行の数）
+  n_row_head = len(row_levels) - 1      #-- 外側の段の見出し（右に足す列の数）
+
+  #-- PNG の大きさ：png_w_h があればそのとおり、無ければ row_unit_size（タイル 1 枚の一辺）から、どちらも無ければ既定
+  if png_w_h is None and row_unit_size is not None:
+    png_w_h = [round(row_unit_size * (n_cols + n_row_head * _HEAD_RATIO)),
+               round(row_unit_size * (n_rows + n_col_head * _HEAD_RATIO))]
+  elif png_w_h is None:
+    png_w_h = [400, 600]
+
   #-- generate multi-plot(canvas)。pyplot は使わない（呼び出し側の描画設定を変えないため）
   fig = Figure(figsize=(png_w_h[0]/100, png_w_h[1]/100), dpi=100, layout='constrained')
 
-  n_col_head = len(col_levels) - 1      #-- 外側の段の見出し（上に足す行の数）
-  n_row_head = len(row_levels) - 1      #-- 外側の段の見出し（右に足す列の数）
-  gs = fig.add_gridspec(n_col_head + n_rows, n_cols + n_row_head,
+  gs =fig.add_gridspec(n_col_head + n_rows, n_cols + n_row_head,
                         height_ratios=[_HEAD_RATIO] * n_col_head + [1] * n_rows,
                         width_ratios =[1] * n_cols + [_HEAD_RATIO] * n_row_head)
   with sns.axes_style("darkgrid"):

@@ -1,10 +1,11 @@
-"""lrPlot.xytile の入口の検査・引数を書き換えないこと・axis_margin=0 の PNG・文字列の軸・タイルの多段化を確かめる。
+"""lrPlot.xytile の入口の検査・引数を書き換えないこと・axis_margin=0 の PNG・文字列の軸・タイルの多段化・PNG の大きさを確かめる。
 
 使い方：python3 -m examples.xytile_check [出力先ディレクトリ]（既定は examples/out）
 すべて通れば最後に [INF] all checks passed を出し、終了コード 0 で終わる。
 """
 import os
 import sys
+import struct
 
 import pandas as pd
 
@@ -130,7 +131,43 @@ def main():
   if os.path.exists(os.path.join(out_dir, "never.png")):
     raise AssertionError("never.png was written")
 
+  #-- 13〜16. PNG の大きさ（1.5.0.a02）：png_w_h があればそのとおり、無ければ row_unit_size から、どちらも無ければ 400 x 600
+  def _size(name, col, row, expect, **kw):
+    png = os.path.join(out_dir, name + ".png")
+    xytile.f_gen_plot_png(df_m, "load", "delay", facet_col_name_list=col, facet_row_name_list=row,
+                          legend_name="vdd", title=name, png_path=png, **kw)
+    w_h = _png_size(png)
+    if w_h != expect:
+      raise AssertionError(f"{name}: PNG size {w_h} != expected {expect}")
+    print(f"[INF] OK {name}: PNG size {w_h[0]} x {w_h[1]} px ({kw})", flush=True)
+
+  #-- 13. row_unit_size だけ：幅 = 300 x (横のタイル数 + 外側の見出しの列数 x 0.08)、高さも同様
+  _size("size_unit_1level", ["corner"], ["temp"], (900, 900), row_unit_size=300)
+  _size("size_unit_col2", [["corner"], ["temp"]], [["vdd"]], (2700, 924), row_unit_size=300)
+  _size("size_unit_row2", [["corner"]], [["temp"], ["vdd"]], (924, 2700), row_unit_size=300)
+  #-- 14. 両方渡したら png_w_h
+  _size("size_both", ["corner"], ["temp"], (640, 480), row_unit_size=300, png_w_h=[640, 480])
+  #-- 15. どちらも渡さなければ 400 x 600
+  _size("size_default", ["corner"], ["temp"], (400, 600))
+  #-- 16. row_unit_size が 0 以下なら止まる
+  _expect_error("row_unit_size 0",
+                lambda: xytile.f_gen_plot_png(df_m, "load", "delay", facet_col_name_list=["corner"], facet_row_name_list=["temp"],
+                                              legend_name="vdd", row_unit_size=0, png_path=os.path.join(out_dir, "never.png")),
+                "row_unit_size must be positive")
+
+  if os.path.exists(os.path.join(out_dir, "never.png")):
+    raise AssertionError("never.png was written")
+
   print("[INF] all checks passed", flush=True)
+
+
+#-- PNG の幅・高さ [px]（IHDR チャンクから読む）
+def _png_size(path):
+  with open(path, "rb") as f:
+    head = f.read(24)
+  if head[:8] != b"\x89PNG\r\n\x1a\n" or head[12:16] != b"IHDR":
+    raise AssertionError(f"{path}: not a PNG")
+  return struct.unpack(">II", head[16:24])
 
 
 if __name__ == "__main__":
