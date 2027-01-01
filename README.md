@@ -20,6 +20,30 @@ xytile.f_gen_plot_png(df, "load", "delay",
 ```
 
 - `z_axis_name` を指定するとヒートマップになる
+
+### タイルを多段に分ける（1.5.0 から）
+
+`facet_col_name_list` / `facet_row_name_list` に list の list を渡すと、タイルを何段にも分けられる。`[0]` が外側、最後の段がグラフ側。タイルは全段の組み合わせで並び、データの無い組み合わせは空のタイルになる。
+
+```python
+#-- 横：corner の中に temp（見出しは上段 corner、下段 temp の 2 段）
+xytile.f_gen_plot_png(df, "load", "delay",
+                      facet_col_name_list=[["corner"], ["temp"]], facet_row_name_list=[["vdd"]],
+                      legend_name="vdd", png_path="multi.png", png_w_h=[2400, 900])
+```
+
+- 段に列名を 1 つ書くと、その列の値ごとにタイルを分ける
+- 段に列名を 2 つ以上書くと、列名そのものがタイルになる。X・Y・Z のどれかで `by_colN` / `by_rowN`（N は段の番号、0 が外側）を指定して、その列を軸に使う。`by_col` / `by_row` は `by_col0` / `by_row0` と同じ
+
+```python
+#-- 横：corner の中に delay / delay_x2（Y はタイルごとにその列）
+xytile.f_gen_plot_png(df, "load", "by_col1",
+                      facet_col_name_list=[["corner"], ["delay", "delay_x2"]], facet_row_name_list=[["temp"]],
+                      legend_name="vdd", png_path="by_col1.png", png_w_h=[1800, 1000])
+```
+
+- 1 段だけなら、今までの `["corner"]` の書き方のままでよい
+- 列名を 2 つ以上書いた段を X・Y・Z のどれも使わないときは、`ValueError` で止まる（同じグラフが並ぶだけになるため）
 - 引数の一覧は `python -m lrPlot` で表示できる
 - 動く例：`examples/xytile_demo.py`（`python3 -m examples.xytile_demo` で `examples/out/` に PNG を 2 枚出す）
 - 時間を測る例：`python3 -m examples.xytile_bench [出力先] [行数]`（既定は 10 万行）

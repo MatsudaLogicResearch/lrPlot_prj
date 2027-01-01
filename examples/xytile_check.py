@@ -1,4 +1,4 @@
-"""lrPlot.xytile の入口の検査・引数を書き換えないこと・axis_margin=0 の PNG・文字列の軸を確かめる。
+"""lrPlot.xytile の入口の検査・引数を書き換えないこと・axis_margin=0 の PNG・文字列の軸・タイルの多段化を確かめる。
 
 使い方：python3 -m examples.xytile_check [出力先ディレクトリ]（既定は examples/out）
 すべて通れば最後に [INF] all checks passed を出し、終了コード 0 で終わる。
@@ -82,6 +82,53 @@ def main():
                         legend_name="load", title="str x",
                         png_path=png_str_x, png_w_h=[600, 400])
   print(f"[INF] OK str x: wrote {png_str_x} ({os.path.getsize(png_str_x)} bytes)", flush=True)
+
+  #-- 6〜11. タイルの多段化（1.5.0）。見出しのまたがり方は PNG を目で見て確かめる
+  df_m = df_demo.assign(delay_x2=df_demo["delay"] * 2)
+  df_s = df_m[df_m["corner"].isin(["ss", "ff"]) & df_m["temp"].isin([-40, 125]) & df_m["vdd"].isin([1.6, 2.0])]
+
+  def _multi(name, df_in, x, y, col, row, w_h, **kw):
+    png = os.path.join(out_dir, name + ".png")
+    xytile.f_gen_plot_png(df_in, x, y, facet_col_name_list=col, facet_row_name_list=row,
+                          legend_name=kw.pop("legend_name", "vdd"), title=name, png_path=png, png_w_h=w_h, **kw)
+    print(f"[INF] OK {name}: wrote {png} ({os.path.getsize(png)} bytes)", flush=True)
+
+  #-- 6. 横 2 段（値 × 値）：corner 3 × temp 3 = 横 9 枚
+  _multi("multi_col2", df_m, "load", "delay", [["corner"], ["temp"]], [["vdd"]], [2400, 900])
+  #-- 7. 縦 2 段（値 × 値）：temp 3 × vdd 3 = 縦 9 枚
+  _multi("multi_row2", df_m, "load", "delay", [["corner"]], [["temp"], ["vdd"]], [1200, 2400], legend_name="corner")
+  #-- 8. 縦横とも 2 段。縦の内側は列名の段（by_row1 で Y を選ぶ）：横 2×2、縦 2×2
+  _multi("multi_both2", df_s, "load", "by_row1", [["corner"], ["vdd"]], [["temp"], ["delay", "delay_x2"]], [1600, 1600])
+  #-- 9. 横 3 段：corner 2 × temp 2 × vdd 2 = 横 8 枚。縦は列名の段（by_row で Y を選ぶ）
+  _multi("multi_col3", df_s, "load", "by_row", [["corner"], ["temp"], ["vdd"]], [["delay", "delay_x2"]], [2400, 800])
+  #-- 10. 横の内側が列名の段（by_col1 で Y を選ぶ）：corner 3 × 列名 2 = 横 6 枚
+  _multi("multi_by_col1", df_m, "load", "by_col1", [["corner"], ["delay", "delay_x2"]], ["temp"], [1800, 1000])
+  #-- 11. データの無い組み合わせ（corner=ff かつ temp=125）は空のタイル。散布図とヒートマップ
+  df_e = df_m[~((df_m["corner"] == "ff") & (df_m["temp"] == 125))]
+  _multi("multi_empty", df_e, "load", "delay", [["corner"], ["temp"]], [["vdd"]], [2400, 900])
+  _multi("multi_empty_heatmap", df_e, "load", "vdd", [["corner"], ["temp"]], [["delay", "delay_x2"]], [2400, 700],
+         z_axis_name="by_row0")
+
+  #-- 12. 多段の指定の誤りは入口で止まる
+  def _err(name, col, y, message):
+    _expect_error(name,
+                  lambda: xytile.f_gen_plot_png(df_m, "load", y, facet_col_name_list=col, facet_row_name_list=["temp"],
+                                                legend_name="vdd", png_path=os.path.join(out_dir, "never.png")),
+                  message)
+
+  _err("name level not used", [["corner"], ["delay", "delay_x2"]], "delay",
+       "facet_col_name_list[1] has multiple column names but is not used by x/y/z_axis_name (use 'by_col1')")
+  _err("level not exist", [["corner"], ["temp"]], "by_col2",
+       "y_axis_name='by_col2' refers to facet_col_name_list[2], which does not exist")
+  _err("refers value level", [["corner"]], "by_col0",
+       "y_axis_name='by_col0' refers to facet_col_name_list[0], which has a single column (value facet)")
+  _err("mixed list", ["corner", ["temp"]], "delay",
+       "facet_col_name_list must be list[str] or list[list[str]]")
+  _err("empty level", [["corner"], []], "delay",
+       "facet_col_name_list[1] must be a non-empty list of column names")
+
+  if os.path.exists(os.path.join(out_dir, "never.png")):
+    raise AssertionError("never.png was written")
 
   print("[INF] all checks passed", flush=True)
 

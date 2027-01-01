@@ -11,6 +11,7 @@ from matplotlib.cm import ScalarMappable
 import seaborn as sns
 
 import sys
+import itertools
 import numbers
 import inspect
 import argparse
@@ -95,6 +96,77 @@ def _category_lim(n, margin):
     return (0, n - 1) if n > 1 else None
 
 
+# タイルの段（facet）を list[list[str]] にそろえる。中身が文字列の list は 1 段として扱う（1.4.x の書き方）
+def _normalize_facet(lst, arg_name):
+    if len(lst) == 0:
+      return []
+    if all(isinstance(e, str) for e in lst):
+      return [list(lst)]
+    if all(isinstance(e, (list, tuple)) for e in lst):
+      levels = [list(e) for e in lst]
+      for k, names in enumerate(levels):
+        if len(names) == 0 or not all(isinstance(n, str) for n in names):
+          raise ValueError(f"{arg_name}[{k}] must be a non-empty list of column names")
+      return levels
+    raise ValueError(f"{arg_name} must be list[str] or list[list[str]]")
+
+
+# 1 段分のタイル。列名が 1 つなら値の段（その列の値を並べ替えてタイルに）、2 つ以上なら列名の段（列名そのものがタイル）
+def _make_level(df_plot, names):
+    if len(names) == 1:
+      keys = list(pd.Series(df_plot[names[0]].unique()).sort_values())
+      return dict(names=names, is_value=True, keys=keys, labels=[names[0] + "=" + str(v) for v in keys])
+    return dict(names=names, is_value=False, keys=list(names), labels=[str(n) for n in names])
+
+
+# 軸の指定を読む。by_colN / by_rowN（N を省くと 0）なら (側, 段の番号)、それ以外は列名をそのまま返す
+def _resolve_axis(name, arg_name, levels_of):
+    m = re.fullmatch(r'by_(col|row)(\d*)', name) if isinstance(name, str) else None
+    if m is None:
+      return name
+    side, k = m.group(1), int(m.group(2) or 0)
+    levels = levels_of[side]
+    if k >= len(levels):
+      raise ValueError(f"{arg_name}='{name}' refers to facet_{side}_name_list[{k}], which does not exist")
+    if levels[k]['is_value']:
+      raise ValueError(f"{arg_name}='{name}' refers to facet_{side}_name_list[{k}], which has a single column (value facet)")
+    return (side, k)
+
+
+# タイルごとの軸の列名（段の参照ならそのタイルの列名）
+def _axis_name(ref, keys_of):
+    if isinstance(ref, tuple):
+      side, k = ref
+      return keys_of[side][k]
+    return ref
+
+
+_HEAD_RATIO = 0.08      #-- 外側の段の見出しの幅（タイル 1 枚に対する割合）
+
+# 外側の段の見出し。同じ値のタイルにまたがる軸を置き、文字だけ描く
+#   col：上から list[0], list[1], ...（最後の段はタイルの set_title）
+#   row：右から list[0], list[1], ...（最後の段はタイルの右の text）
+def _draw_outer_heads(fig, gs, levels, side, n_col_head, n_cols):
+    sizes = [len(l['keys']) for l in levels]
+    n_head = len(levels) - 1
+    for k in range(n_head):
+      span    = int(np.prod(sizes[k+1:]))
+      n_cells = int(np.prod(sizes[:k+1]))
+      for i in range(n_cells):
+        label = levels[k]['labels'][i % sizes[k]]
+        if side == 'col':
+          ax = fig.add_subplot(gs[k, i*span:(i+1)*span])
+          ax.text(0.5, 0.5, "<" + label + ">", transform=ax.transAxes, ha='center', va='center', fontsize='large')
+        else:
+          ax = fig.add_subplot(gs[n_col_head + i*span:n_col_head + (i+1)*span, n_cols + (n_head-1-k)])
+          ax.text(0.5, 0.5, "[" + label + "]", transform=ax.transAxes, rotation=270, ha='center', va='center', fontsize='large')
+        ax.set_facecolor('#DDDDE6')
+        ax.set_xticks([])
+        ax.set_yticks([])
+        for s in ax.spines.values():
+          s.set_visible(False)
+
+
 # カテゴリの軸の目盛りと範囲を決める（カテゴリが多いときは最大 10 個程度に間引く）
 def _set_category_axis(set_ticks, set_lim, order, margin):
     step = max(1, -(-len(order) // 10))
@@ -133,20 +205,20 @@ def f_gen_plot_png(
   df_plot: dataframe
     data for plot.
 
-  x_axis_name: list[str,,,]
-    x-axis data-name in df_plot(column-name), 'by_row' or 'by_col'.  'by_row'/'by_col'= select from facet_row_name_list/facet_col_name. 
+  x_axis_name: str
+    x-axis column-name in df_plot, or 'by_colN' / 'by_rowN' (N = level of facet_col/row_name_list, 0 = outer. 'by_col' = 'by_col0'). the level must have 2 or more column-names.
 
-  y_axis_name: list[str...]
-    y-axis data-name in df_plot(column-name), 'by_row' or 'by_col'.  'by_row'/'by_col'= select from facet_row_name_list/facet_col_name. 
-  
-  z_axis_name: list[str...]
-    z-axis data-name in df_plot(column-name), 'by_row' or 'by_col'.  'by_row'/'by_col'= select from facet_row_name_list/facet_col_name. 
-  
-  facet_col_name_list: list[str,,,]
-    x-tile(facet) element names. select from df_plot(column-name)
+  y_axis_name: str
+    y-axis column-name in df_plot, or 'by_colN' / 'by_rowN' (same as x_axis_name).
 
-  facet_row_name_list: list[str,,,]
-    y-tile(facet) element names. select from df_plot(column-name)
+  z_axis_name: str
+    z-axis column-name in df_plot for heatmap, or 'by_colN' / 'by_rowN' (same as x_axis_name). '' = scatter plot.
+
+  facet_col_name_list: list[list[str]]
+    x-tile(facet) levels. [0] = outer, last = next to graph. each level: 1 column-name = tile per value of the column, 2 or more column-names = tile per column-name (use by_colN). list[str] = 1 level.
+
+  facet_row_name_list: list[list[str]]
+    y-tile(facet) levels (same as facet_col_name_list). [0] = outer (rightmost).
   
   legend_name:str
     legend name. select from df_plot(column-name)
@@ -200,70 +272,66 @@ def f_gen_plot_png(
     raise ValueError("df_plot is empty")
 
   #------------------------------------------------------------------------------------
-  # make subplots
-  #------------------------------------------------------------------------------------    
+  # タイルの段（facet）
+  #------------------------------------------------------------------------------------
 
-  #--グラフ列(X)の要因の設定
-  if len(facet_col_name_list) == 1:
-    facet_col_value_list=pd.Series(df_plot[facet_col_name_list[0]].unique()).sort_values()
-  else:
-    facet_col_value_list =[]                      
-  
-  #--グラフ行(Y)の要因の設定
-  if len(facet_row_name_list) == 1:
-    facet_row_value_list=pd.Series(df_plot[facet_row_name_list[0]].unique()).sort_values()
-  else:
-    facet_row_value_list=[]
-  
-
-  # Initialize figure with subplots
-  facet_col_list = facet_col_value_list if len(facet_col_name_list)==1 else facet_col_name_list
-  facet_row_list = facet_row_value_list if len(facet_row_name_list)==1 else facet_row_name_list
-
-
-  #-- generate tile
-  row_titles_head    = str(facet_row_name_list[0])+"=" if len(facet_row_name_list)==1 else ''
-  column_titles_head = str(facet_col_name_list[0])+"=" if len(facet_col_name_list)==1 else ''
-
-  row_titles    = list(map(lambda x: "["+ row_titles_head    + str(x) + "]", facet_row_list))      #-- < convert to string >
-  column_titles = list(map(lambda x: "<"+ column_titles_head + str(x) + ">", facet_col_list))      #-- < convert to string >
-
-  #-- generate multi-plot(canvas)。pyplot は使わない（呼び出し側の描画設定を変えないため）
-  n_rows = len(facet_row_list)
-  n_cols = len(facet_col_list)
-  if n_rows == 0 or n_cols == 0:
+  #-- 多段の形（list[list[str]]）にそろえる。今の 1 段の書き方（list[str]）も受け付ける
+  col_levels = _normalize_facet(facet_col_name_list, "facet_col_name_list")
+  row_levels = _normalize_facet(facet_row_name_list, "facet_row_name_list")
+  if len(col_levels) == 0 or len(row_levels) == 0:
     raise ValueError("facet_row_name_list / facet_col_name_list must not be empty")
 
-  fig = Figure(figsize=(png_w_h[0]/100, png_w_h[1]/100), dpi=100, layout='constrained')
-  with sns.axes_style("darkgrid"):
-    axes = fig.subplots(n_rows, n_cols, squeeze=False)
+  #-- 各段のタイル（値の段：列の値、列名の段：列名）
+  col_levels = [_make_level(df_plot, names) for names in col_levels]
+  row_levels = [_make_level(df_plot, names) for names in row_levels]
 
+  #-- 軸の指定（by_colN / by_rowN）を読み取り、段の参照を検査する
+  levels_of = {'col': col_levels, 'row': row_levels}
+  x_ref = _resolve_axis(x_axis_name, "x_axis_name", levels_of)
+  y_ref = _resolve_axis(y_axis_name, "y_axis_name", levels_of)
+  z_ref = _resolve_axis(z_axis_name, "z_axis_name", levels_of)
+  refs  = {r for r in (x_ref, y_ref, z_ref) if isinstance(r, tuple)}
+  for side in ('col', 'row'):
+    for k, level in enumerate(levels_of[side]):
+      if not level['is_value'] and (side, k) not in refs:
+        raise ValueError(f"facet_{side}_name_list[{k}] has multiple column names but is not used by x/y/z_axis_name (use 'by_{side}{k}')")
+
+  #-- タイルは全段の組み合わせ（外側の段から順に並べる）
+  col_combos = list(itertools.product(*[range(len(l['keys'])) for l in col_levels]))
+  row_combos = list(itertools.product(*[range(len(l['keys'])) for l in row_levels]))
+  n_rows = len(row_combos)
+  n_cols = len(col_combos)
+
+  #------------------------------------------------------------------------------------
+  # make subplots
+  #------------------------------------------------------------------------------------
+
+  #-- generate multi-plot(canvas)。pyplot は使わない（呼び出し側の描画設定を変えないため）
+  fig = Figure(figsize=(png_w_h[0]/100, png_w_h[1]/100), dpi=100, layout='constrained')
+
+  n_col_head = len(col_levels) - 1      #-- 外側の段の見出し（上に足す行の数）
+  n_row_head = len(row_levels) - 1      #-- 外側の段の見出し（右に足す列の数）
+  gs = fig.add_gridspec(n_col_head + n_rows, n_cols + n_row_head,
+                        height_ratios=[_HEAD_RATIO] * n_col_head + [1] * n_rows,
+                        width_ratios =[1] * n_cols + [_HEAD_RATIO] * n_row_head)
+  with sns.axes_style("darkgrid"):
+    axes = np.array([[fig.add_subplot(gs[n_col_head + r, c]) for c in range(n_cols)] for r in range(n_rows)])
+  _draw_outer_heads(fig, gs, col_levels, 'col', n_col_head, n_cols)
+  _draw_outer_heads(fig, gs, row_levels, 'row', n_col_head, n_cols)
+
+  #-- いちばん内側の段の見出し（タイルごと）
+  col_inner = col_levels[-1]
+  row_inner = row_levels[-1]
   for c in range(n_cols):
-    axes[0][c].set_title(column_titles[c])
+    axes[0][c].set_title("<" + col_inner['labels'][col_combos[c][-1]] + ">")
 
   for r in range(n_rows):
-    axes[r][n_cols-1].text(1.03, 0.5, row_titles[r], transform=axes[r][n_cols-1].transAxes,
+    axes[r][n_cols-1].text(1.03, 0.5, "[" + row_inner['labels'][row_combos[r][-1]] + "]", transform=axes[r][n_cols-1].transAxes,
                            rotation=270, ha='left', va='center', fontsize='large')
 
-  #------------------------------------------------------------------------------------    
+  #------------------------------------------------------------------------------------
   # add trace(tile)
-  #------------------------------------------------------------------------------------    
-
-  #-- init
-  flag_row_is_value=0;
-  flag_col_is_value=0;
-
-  facet_row_list=facet_row_name_list
-  facet_col_list=facet_col_name_list
-  
-  #--- 行/列の要素要因を算出
-  if(len(facet_row_name_list)==1):  #---- 特定データ種の要素を抽出
-    flag_row_is_value=1
-    facet_row_list   =facet_row_value_list
-
-  if(len(facet_col_name_list)==1):  #---- 特定データ種の要素を抽出
-    flag_col_is_value=1
-    facet_col_list   =facet_col_value_list
+  #------------------------------------------------------------------------------------
 
   #-- 凡例の設定(colorsは、全データでまとめて作成しておく)
   df_plot = df_plot.assign(_legend=df_plot[legend_name].astype(str))  #-- convert to string（呼び出し元の df_plot は書き換えない）
@@ -278,71 +346,38 @@ def f_gen_plot_png(
   used_legends = set()
 
   #--- タイル処理
-  row=0
-  col=0
-  
-  for row_name in facet_row_list:
-    row = row+1
-    col = 0
-    
-    row_name_str = row_name if isinstance(row_name,str) else str(row_name)
+  for row, row_combo in enumerate(row_combos):
+    row_keys = [row_levels[k]['keys'][i] for k, i in enumerate(row_combo)]
 
-    for col_name in facet_col_list:
-      col = col + 1
-      
-      col_name_str = col_name if isinstance(col_name, str) else str(col_name)
+    for col, col_combo in enumerate(col_combos):
+      col_keys = [col_levels[k]['keys'][i] for k, i in enumerate(col_combo)]
 
-      print("[Info] row=" + row_name_str + ", col=" + col_name_str)
+      print("[Info] row=" + "/".join(map(str, row_keys)) + ", col=" + "/".join(map(str, col_keys)))
 
-      ax = axes[row-1][col-1]
+      ax = axes[row][col]
 
-      #-- 各グラフのデータ要素選択
+      #-- 各グラフのデータ要素選択（値の段すべての条件で絞る。0 行なら空のタイル）
+      df = df_plot
+      for levels, keys in ((row_levels, row_keys), (col_levels, col_keys)):
+        for level, key in zip(levels, keys):
+          if level['is_value']:
+            df = df[df[level['names'][0]] == key]
 
-      df0_row = df_plot;
-      df0_col = df_plot;
-      df      = df_plot;      
-      
-      if(flag_row_is_value):
-        df0_row = df_plot[(df_plot [facet_row_name_list[0]] == row_name)]
-        df      = df     [(df      [facet_row_name_list[0]] == row_name)]
-        
-      if(flag_col_is_value):
-        df0_col = df_plot[(df_plot [facet_col_name_list[0]] == col_name)]
-        df      = df     [(df      [facet_col_name_list[0]] == col_name)]
-        
+      keys_of = {'row': row_keys, 'col': col_keys}
 
       #-- X軸の選択
-      if   (x_axis_name == 'by_row'):
-        x_name = facet_row_name_list if (flag_row_is_value) else row_name
-      elif (x_axis_name == 'by_col'):
-        x_name = facet_col_name_list if (flag_col_is_value) else col_name
-      else:
-        x_name = x_axis_name
-
+      x_name = _axis_name(x_ref, keys_of)
       x_max  = np.nanmax (df_plot[x_name])
       x_min  = np.nanmin (df_plot[x_name])
 
-      #-- Y軸の選択      
-      if (  y_axis_name == 'by_row'):
-        y_name = facet_row_name_list if (flag_row_is_value) else row_name        
-      elif (y_axis_name == 'by_col'):
-        y_name = facet_col_name_list if (flag_col_is_value) else col_name
-      else:
-        y_name = y_axis_name
-
+      #-- Y軸の選択
+      y_name = _axis_name(y_ref, keys_of)
       y_max  = np.nanmax (df_plot[y_name])
       y_min  = np.nanmin (df_plot[y_name])
 
-      #-- z軸の選択 (HeatMapを使用)   
-      if (  z_axis_name == 'by_row'):
-        z_name = facet_row_name_list if (flag_row_is_value) else row_name        
-      elif (z_axis_name == 'by_col'):
-        z_name = facet_col_name_list if (flag_col_is_value) else col_name
-      elif (z_axis_name):
-        z_name = z_axis_name
-      else:
-        z_name=''
-      
+      #-- z軸の選択 (HeatMapを使用)
+      z_name = _axis_name(z_ref, keys_of)
+
       if z_name:
         z_max  = np.nanmax (df_plot[z_name]) if z_max_val is None else z_max_val
         z_min  = np.nanmin (df_plot[z_name]) if z_min_val is None else z_min_val

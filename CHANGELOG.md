@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## [1.5.0.a01] 2027-01-01
+
+- 追加：facet_col_name_list / facet_row_name_list に list の list（多段）を渡せるようにした。[0] が外側、最後の段がグラフ側。タイルは全段の組み合わせで並べ、データの無い組み合わせは空のタイルにする。外側の段の見出しは、同じ値のタイルにまたがって描く
+- 追加：x_axis_name / y_axis_name / z_axis_name に by_colN / by_rowN（N は段の番号、0 が外側）を指定できるようにした。by_col / by_row は by_col0 / by_row0 と同じ
+- 変更：列名を 2 つ以上書いた段を X・Y・Z のどれも使わないとき、ValueError で止める（1.4.3 までは止まらず、同じグラフを並べていた）
+- 変更：by_col / by_row が、列名を 1 つだけ書いた段（値で分ける段）を指すとき、ValueError で止める
+- 1 段の書き方（["corner"]）はそのまま使える
+
 ## [1.4.3] 2026-12-30
 
 - 修正：X・Y が文字列の列（カテゴリ）のとき、1.4.2 で TypeError になっていた
