@@ -1,2 +1,2 @@
-# MODE=pip 用：lrPlot を GitHub から入れる。版は末尾の TAG で固定する
-lrPlot @ git+https://github.com/MatsudaLogicResearch/lrPlot_prj.git@1.4.0
+# MODE=pip 用：lrPlot を GitHub から入れる（TAG を付けないので main の最新。版を固定するときは末尾に @TAG名）
+lrPlot @ git+https://github.com/MatsudaLogicResearch/lrPlot_prj.git

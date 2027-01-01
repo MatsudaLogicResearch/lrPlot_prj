@@ -5,8 +5,10 @@ pandas の DataFrame から、タイル状（facet）に並べたグラフを PN
 ## インストール
 
 ```
-pip install "lrPlot @ git+https://github.com/MatsudaLogicResearch/lrPlot_prj.git@1.4.0"
+pip install "lrPlot @ git+https://github.com/MatsudaLogicResearch/lrPlot_prj.git"
 ```
+
+main の最新が入る。版を固定するときは、URL の末尾に `@TAG名` を付ける（TAG の一覧は GitHub の Tags、変更点は `CHANGELOG.md` を参照）。
 
 ## 使い方
 
@@ -16,35 +18,39 @@ import lrPlot.xytile as xytile
 xytile.f_gen_plot_png(df, "load", "delay",
                       facet_col_name_list=["corner"], facet_row_name_list=["temp"],
                       legend_name="vdd", x_is_log=True,
-                      title="scatter", png_path="scatter.png", png_w_h=[1200, 1000])
+                      title="scatter", png_path="scatter.png", row_unit_size=350)
 ```
 
 - `z_axis_name` を指定するとヒートマップになる
+- 引数の一覧は `python -m lrPlot` で表示できる
+- 動く例：`examples/xytile_demo.py`（`python3 -m examples.xytile_demo` で `examples/out/` に PNG を出す）
+- 時間を測る例：`python3 -m examples.xytile_bench [出力先] [行数]`（既定は 10 万行）
 
-### タイルを多段に分ける（1.5.0 から）
+### タイルを多段に分ける
 
-`facet_col_name_list` / `facet_row_name_list` に list の list を渡すと、タイルを何段にも分けられる。`[0]` が外側、最後の段がグラフ側。タイルは全段の組み合わせで並び、データの無い組み合わせは空のタイルになる。
+`facet_col_name_list` / `facet_row_name_list` に list の list を渡すと、タイルを何段にも分けられる。`[0]` が外側、最後の段がグラフ側。タイルは全段の組み合わせで並び、データの無い組み合わせは空のタイルになる。外側の段の見出しは、同じ値のタイルにまたがって描く。
 
 ```python
 #-- 横：corner の中に temp（見出しは上段 corner、下段 temp の 2 段）
 xytile.f_gen_plot_png(df, "load", "delay",
                       facet_col_name_list=[["corner"], ["temp"]], facet_row_name_list=[["vdd"]],
-                      legend_name="vdd", png_path="multi.png", png_w_h=[2400, 900])
+                      legend_name="vdd", png_path="multi.png", row_unit_size=300)
 ```
 
 - 段に列名を 1 つ書くと、その列の値ごとにタイルを分ける
 - 段に列名を 2 つ以上書くと、列名そのものがタイルになる。X・Y・Z のどれかで `by_colN` / `by_rowN`（N は段の番号、0 が外側）を指定して、その列を軸に使う。`by_col` / `by_row` は `by_col0` / `by_row0` と同じ
 
 ```python
-#-- 横：corner の中に delay / delay_x2（Y はタイルごとにその列）
+#-- 横：corner の中に delay / delay_ps（Y はタイルごとにその列）
 xytile.f_gen_plot_png(df, "load", "by_col1",
-                      facet_col_name_list=[["corner"], ["delay", "delay_x2"]], facet_row_name_list=[["temp"]],
-                      legend_name="vdd", png_path="by_col1.png", png_w_h=[1800, 1000])
+                      facet_col_name_list=[["corner"], ["delay", "delay_ps"]], facet_row_name_list=[["temp"]],
+                      legend_name="vdd", png_path="by_col1.png", row_unit_size=300)
 ```
 
-- 1 段だけなら、今までの `["corner"]` の書き方のままでよい
+- 1 段だけなら `["corner"]` のように list の list にしなくてよい
+- 列名を 2 つ以上書いた段を X・Y・Z のどれも使わないときは、`ValueError` で止まる（同じグラフが並ぶだけになるため）
 
-### PNG の大きさ（1.5.0 から）
+### PNG の大きさ
 
 | 渡したもの | PNG の大きさ |
 |---|---|
@@ -54,22 +60,12 @@ xytile.f_gen_plot_png(df, "load", "by_col1",
 
 `row_unit_size` はタイル 1 枚の一辺 [px]。タイルの数や段の数が変わっても、タイル 1 枚の大きさがほぼ同じになる。全体の題名・凡例・軸のラベルの分は足さない。
 
-```python
-xytile.f_gen_plot_png(df, "load", "delay",
-                      facet_col_name_list=[["corner"], ["temp"]], facet_row_name_list=[["vdd"]],
-                      legend_name="vdd", png_path="multi.png", row_unit_size=400)
-```
-- 列名を 2 つ以上書いた段を X・Y・Z のどれも使わないときは、`ValueError` で止まる（同じグラフが並ぶだけになるため）
-- 引数の一覧は `python -m lrPlot` で表示できる
-- 動く例：`examples/xytile_demo.py`（`python3 -m examples.xytile_demo` で `examples/out/` に PNG を 2 枚出す）
-- 時間を測る例：`python3 -m examples.xytile_bench [出力先] [行数]`（既定は 10 万行）
-
 ## lrPymRPC 経由で使う
 
-server 側に入れるパッケージは、呼び出し側の `req_pip.txt` に書く。lrPlot が使わないパッケージ（例：pandarallel）は lrPlot の依存に入っていないので、同じファイルに並べて書く。
+server 側に入れるパッケージは、呼び出し側の `req_pip.txt` に書く。lrPlot が使わないパッケージ（例：pandarallel）は lrPlot の依存に入っていないので、同じファイルに並べて書く。版を固定するときは末尾に `@TAG名` を付ける。
 
 ```
-lrPlot @ git+https://github.com/MatsudaLogicResearch/lrPlot_prj.git@1.4.0
+lrPlot @ git+https://github.com/MatsudaLogicResearch/lrPlot_prj.git
 ```
 
 ## 描画

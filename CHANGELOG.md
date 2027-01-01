@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [1.5.0] 2027-01-01
+
+- 1.5.0.a01・a02 をまとめた正式版（タイルの多段化、PNG の大きさの自動化）。詳細は a01・a02 の項を参照
+- 変更：examples/xytile_demo.py を最新の書き方にした（row_unit_size で大きさを決める、多段のタイルと by_col1 の例を追加）
+- 整理：README と examples/req_pip.txt から版番号を外した（TAG なしで main の最新が入る。版を固定するときは末尾に @TAG名）
+
 ## [1.5.0.a02] 2027-01-01
 
 - 追加：png_w_h を渡さず row_unit_size を渡したとき、PNG の大きさをタイル数から自動で決める（幅 ＝ row_unit_size ×（横のタイル数 ＋ 外側の見出しの列数 × 0.08）、高さも同様）。row_unit_size はタイル 1 枚の一辺 [px]
